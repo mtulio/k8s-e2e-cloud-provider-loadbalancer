@@ -52,26 +52,12 @@ func RegionFromEnv() string {
 	return region
 }
 
-// InitFramework configures the e2e framework test context. It is what lets the
-// suite run outside `openshift-tests`, and it is shared by both entry points:
-// the OTE binary (cmd/lb-e2e-tests-ext) and plain `go test ./test/e2e`.
-//
-// It must be called exactly once, before Ginkgo builds the spec tree —
-// framework.AfterReadingAllFlags cannot be called twice ("cannot clone suite
-// after tree has been built").
-func InitFramework() error {
-	if len(os.Getenv("KUBECONFIG")) == 0 {
-		return fmt.Errorf("KUBECONFIG is empty. Set the KUBECONFIG environment variable")
-	}
-
+// setTestContextDefaults fills in the parts of the framework test context that
+// do not depend on a cluster. Shared by the online and offline paths.
+func setTestContextDefaults() {
 	// "local" is what openshift-tests-extension supports here; the suite does
 	// not use provider-specific framework helpers.
 	testContext.Provider = "local"
-	testContext.KubeConfig = os.Getenv("KUBECONFIG")
-
-	if region := RegionFromEnv(); len(region) > 0 {
-		testContext.CloudConfig = framework.CloudConfig{Region: region}
-	}
 
 	testContext.KubectlPath = "kubectl"
 	testContext.DeleteNamespace = os.Getenv("DELETE_NAMESPACE") != "false"
@@ -85,6 +71,28 @@ func InitFramework() error {
 	// suite runs against.
 	testContext.NodeOSDistro = "custom"
 	testContext.MasterOSDistro = "custom"
+}
+
+// InitFramework configures the e2e framework test context for a real run. It is
+// what lets the suite run outside `openshift-tests`, and it is shared by both
+// entry points: the OTE binary (cmd/lb-e2e-tests-ext) and plain
+// `go test ./test/e2e`.
+//
+// It must be called exactly once, before Ginkgo builds the spec tree —
+// framework.AfterReadingAllFlags cannot be called twice ("cannot clone suite
+// after tree has been built"). For spec discovery, call InitFrameworkOffline
+// instead; calling both is the "cannot clone suite" bug.
+func InitFramework() error {
+	if len(os.Getenv("KUBECONFIG")) == 0 {
+		return fmt.Errorf("KUBECONFIG is empty. Set the KUBECONFIG environment variable")
+	}
+
+	setTestContextDefaults()
+	testContext.KubeConfig = os.Getenv("KUBECONFIG")
+
+	if region := RegionFromEnv(); len(region) > 0 {
+		testContext.CloudConfig = framework.CloudConfig{Region: region}
+	}
 
 	clientConfig := clientcmd.NewNonInteractiveDeferredLoadingClientConfig(
 		&clientcmd.ClientConfigLoadingRules{
@@ -101,6 +109,65 @@ func InitFramework() error {
 	framework.AfterReadingAllFlags(testContext)
 
 	return nil
+}
+
+// InitFrameworkOffline configures just enough of the framework to build the
+// Ginkgo spec tree, with no kubeconfig and no network.
+//
+// Spec names are plain strings assembled when the tree is built, so listing
+// them should not require a cluster — and does not: framework.AfterReadingAllFlags
+// falls back to a default host when no kubeconfig is set. Use this for
+// --dry-run and for the extension's list/info commands. Anything that actually
+// touches a cluster will fail, which is the point.
+func InitFrameworkOffline() {
+	setTestContextDefaults()
+
+	// Deliberately not set: KubeConfig and CloudConfig.Region. Resolving the
+	// region means an API call to the cluster's Infrastructure object, and
+	// discovery must not depend on one.
+
+	// Host is set to a reserved-TLD placeholder for two reasons. It short-circuits
+	// framework.AfterReadingAllFlags' "no kubeconfig" branch, which probes for an
+	// in-cluster config and then logs a warning — on stdout, which would corrupt
+	// `list -o names` for anything parsing it. And it replaces that branch's
+	// fallback of 127.0.0.1:6443, which on a developer machine running kind or
+	// minikube is a real cluster that discovery has no business reaching.
+	// RFC 2606 guarantees .invalid never resolves, so a stray dial fails loudly.
+	testContext.Host = "https://spec-discovery.invalid:6443"
+
+	framework.AfterReadingAllFlags(testContext)
+}
+
+// SpecDiscoveryOnly reports whether this process was asked only to enumerate
+// specs rather than run them, in which case the framework can be initialised
+// offline. It recognises Ginkgo's --dry-run in any of its spellings, and the
+// extension subcommands that do not execute tests.
+func SpecDiscoveryOnly(args []string) bool {
+	discoveryOnlyCommands := map[string]bool{
+		"list":        true,
+		"list-suites": true,
+		"info":        true,
+		"images":      true,
+		"help":        true,
+	}
+
+	for i, arg := range args {
+		if i == 1 && discoveryOnlyCommands[arg] {
+			return true
+		}
+
+		flag := strings.TrimLeft(arg, "-")
+		name, value, hasValue := strings.Cut(flag, "=")
+		if name != "ginkgo.dry-run" && name != "dry-run" {
+			continue
+		}
+		// `-ginkgo.dry-run` and `-ginkgo.dry-run=true` mean yes;
+		// `-ginkgo.dry-run=false` means no.
+		if !hasValue || value != "false" {
+			return true
+		}
+	}
+	return false
 }
 
 // InitFrameworkForRun does the per-run setup: artifact/report directories and

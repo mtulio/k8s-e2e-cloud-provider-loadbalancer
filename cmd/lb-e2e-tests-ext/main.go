@@ -38,7 +38,11 @@ func main() {
 		Qualifiers: []string{`labels.exists(l, l == "legacy")`},
 	})
 
-	if err := clientutil.InitFramework(); err != nil {
+	// `list`, `info` and friends only enumerate specs, so they initialise the
+	// framework offline and work with no cluster and no kubeconfig.
+	if clientutil.SpecDiscoveryOnly(os.Args) {
+		clientutil.InitFrameworkOffline()
+	} else if err := clientutil.InitFramework(); err != nil {
 		panic(fmt.Errorf("failed to initialize test framework: %w", err))
 	}
 

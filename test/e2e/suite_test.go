@@ -15,12 +15,17 @@ import (
 // with no openshift-tests or OTE binary involved:
 //
 //	KUBECONFIG=… LB_HEALTH_AGENT_IMAGE=… \
-//	  go test ./test/e2e -timeout 90m -ginkgo.focus='drain 30s'
+//	  go test ./test/e2e -timeout 90m -args -ginkgo.focus='drain 30s'
 //
-// `-ginkgo.dry-run` works too and needs no cluster beyond a readable
-// kubeconfig — that is the cheap check that every scenario still builds a
-// valid spec tree.
+// With -ginkgo.dry-run it enumerates specs offline — no kubeconfig, no cluster,
+// no network. That is the cheap check that every scenario still builds a valid
+// spec tree, and it runs anywhere.
 func TestMain(m *testing.M) {
+	if clientutil.SpecDiscoveryOnly(os.Args) {
+		clientutil.InitFrameworkOffline()
+		os.Exit(m.Run())
+	}
+
 	if err := clientutil.InitFramework(); err != nil {
 		fmt.Fprintf(os.Stderr, "failed to initialize test framework: %v\n", err)
 		os.Exit(1)

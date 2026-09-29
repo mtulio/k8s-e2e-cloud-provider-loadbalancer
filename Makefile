@@ -13,7 +13,7 @@ GINKGO_FLAGS  ?=
 TEST_TIMEOUT  ?= 90m
 
 .PHONY: all
-all: lint build
+all: lint unit build
 
 .PHONY: build
 build: agent ext
@@ -34,43 +34,32 @@ image:
 image-push: image
 	$(CONTAINER_CLI) push $(IMAGE)
 
-# Spec discovery initialises the e2e framework, which reads KUBECONFIG before
-# Ginkgo builds the spec tree. Even --dry-run needs it. The cluster itself does
-# not have to be reachable — a kubeconfig pointing at a dead endpoint is enough
-# to enumerate specs.
-.PHONY: require-kubeconfig
-require-kubeconfig:
-	@if [ -z "$$KUBECONFIG" ]; then \
-		echo "KUBECONFIG is not set."; \
-		echo "Spec discovery initialises the e2e framework, which needs a readable"; \
-		echo "kubeconfig. The cluster does not have to be reachable for dry-run or"; \
-		echo "spec-names — any valid kubeconfig file will do."; \
-		exit 1; \
-	fi
-	@if [ ! -r "$$KUBECONFIG" ]; then \
-		echo "KUBECONFIG=$$KUBECONFIG is not readable."; exit 1; \
-	fi
-
 # Plain Ginkgo entrypoint. Requires KUBECONFIG and LB_HEALTH_AGENT_IMAGE.
 # Every spec creates real, billable cloud resources — see AGENTS.md.
 .PHONY: test
-test: require-kubeconfig
+test:
+	@if [ -z "$$KUBECONFIG" ]; then \
+		echo "KUBECONFIG is not set — running the suite needs a real cluster."; \
+		echo "(Enumerating specs does not: try 'make dry-run' or 'make spec-names'.)"; \
+		exit 1; \
+	fi
 	go test ./test/e2e -timeout $(TEST_TIMEOUT) -args \
 		-ginkgo.label-filter='$(LABEL_FILTER)' -ginkgo.v $(GINKGO_FLAGS)
 
-# Cheap structural check: builds the whole spec tree without touching a cluster.
-# This is what proves a revived scenario still compiles into a valid spec.
+# Cheap structural check: builds the whole spec tree and runs nothing. No
+# cluster, no kubeconfig, no network. This is what proves a revived scenario
+# still compiles into a valid spec.
 .PHONY: dry-run
-dry-run: require-kubeconfig
+dry-run:
 	go test ./test/e2e -v -timeout 5m -args \
 		-ginkgo.dry-run -ginkgo.v -ginkgo.no-color \
 		-ginkgo.label-filter='$(LABEL_FILTER)'
 
 # Spec names as the run commands, the docs and the aggregator see them.
 # `make spec-names > f` on two revisions and diff: a change that only moves
-# code must not change this list.
+# code must not change this list. Offline, like dry-run.
 .PHONY: spec-names
-spec-names: require-kubeconfig
+spec-names:
 	@report=$$(mktemp); log=$$(mktemp); \
 	if ! go test ./test/e2e -args -ginkgo.dry-run -ginkgo.no-color \
 		-ginkgo.label-filter='$(LABEL_FILTER)' \
@@ -80,6 +69,12 @@ spec-names: require-kubeconfig
 	fi; \
 	python3 hack/spec-names.py $$report; status=$$?; \
 	rm -f $$report $$log; exit $$status
+
+# Plain Go unit tests for the non-e2e packages. Offline; no cluster.
+# ./test/e2e is excluded on purpose — it is a Ginkgo suite, covered by dry-run.
+.PHONY: unit
+unit:
+	go test ./cmd/... ./pkg/...
 
 .PHONY: lint
 lint:

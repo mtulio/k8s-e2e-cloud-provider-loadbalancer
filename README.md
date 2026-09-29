@@ -70,14 +70,22 @@ or revived scenario still produces a valid spec. `make spec-names` prints the sp
 as the run commands, the docs and the aggregator see them; diff two of those across a
 refactor to prove a change only moved code.
 
-Both still need `KUBECONFIG` set to a *readable file*, because the e2e framework
-initialises before Ginkgo builds the spec tree. The cluster does not have to exist:
+Neither needs a cluster, a kubeconfig or a network. Spec names are plain strings
+assembled when Ginkgo builds the tree, so enumerating them is an offline operation:
 
 ```bash
-export KUBECONFIG=/path/to/any/kubeconfig   # endpoint may be unreachable
+unset KUBECONFIG
 make dry-run
 make spec-names | wc -l
+./bin/lb-e2e-tests-ext list -o names     # the OTE path, also offline
 ```
+
+Both entry points detect a discovery-only invocation (`-ginkgo.dry-run`, or the
+extension's `list` / `info`) and initialise the e2e framework without a kubeconfig.
+Anything that actually touches a cluster then fails, which is the point. `make test` is
+the target that requires `KUBECONFIG`, and it says so when it is missing.
+
+`make unit` runs the (few) plain Go unit tests, also offline.
 
 ## Layout
 

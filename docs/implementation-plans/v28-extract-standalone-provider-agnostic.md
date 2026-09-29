@@ -185,8 +185,24 @@ Makefile additions that only matter once the legacy set exists.
       `lb/health/{primary,legacy}`.
 - [x] `test/e2e/suite_test.go` — `TestMain` + `RunSpecs`, sharing the framework init via
       `pkg/clientutil/frameworkinit.go`.
-- [x] Makefile targets: `build`, `image`, `test`, `dry-run`, `spec-names`, `lint`,
-      `aggregate`.
+- [x] Makefile targets: `build`, `image`, `test`, `unit`, `dry-run`, `spec-names`,
+      `lint`, `aggregate`.
+- [x] **Spec discovery is offline.** `-ginkgo.dry-run` and the extension's `list`/`info`
+      need no kubeconfig, no cluster and no network.
+
+  Worth recording, because the first implementation got this wrong and required a
+  readable kubeconfig for `make dry-run`. It does not:
+  `framework.AfterReadingAllFlags` already tolerates an empty `KubeConfig` and falls
+  back to a default host, so the only real blocker was our own region lookup — which
+  calls the cluster's Infrastructure object with a 60s timeout. `InitFrameworkOffline`
+  skips it. Both entry points branch on `clientutil.SpecDiscoveryOnly(os.Args)`, which
+  is unit-tested (`-ginkgo.dry-run=false` must *not* count as discovery).
+
+  This matters beyond convenience: spec names are the contract between the run
+  commands, the docs and the aggregator, and the Phase 2 acceptance check is a diff of
+  that list. A check that needs cluster credentials is a check that gets skipped.
+  Measured: `lb-e2e-tests-ext list -o names` with `KUBECONFIG` unset returns 38 specs
+  in 0.03s.
 
 ### Phase 5 — documentation
 - [ ] `docs/architecture.md`, `docs/test-cases.md`, `docs/timing-model.md` (one canonical
