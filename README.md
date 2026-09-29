@@ -63,6 +63,22 @@ make test
 > balancer, a backend pool, and a firewall rule). Cleanup is registered up front, but an
 > aborted run can leak — check your account after interrupting a sweep.
 
+### Without a cluster
+
+`make dry-run` builds the whole spec tree and runs nothing — the cheap check that a new
+or revived scenario still produces a valid spec. `make spec-names` prints the spec names
+as the run commands, the docs and the aggregator see them; diff two of those across a
+refactor to prove a change only moved code.
+
+Both still need `KUBECONFIG` set to a *readable file*, because the e2e framework
+initialises before Ginkgo builds the spec tree. The cluster does not have to exist:
+
+```bash
+export KUBECONFIG=/path/to/any/kubeconfig   # endpoint may be unreachable
+make dry-run
+make spec-names | wc -l
+```
+
 ## Layout
 
 ```text
