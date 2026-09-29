@@ -1,0 +1,50 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(go build:*)",
+      "Bash(go test:*)",
+      "Bash(go vet:*)",
+      "Bash(go mod:*)",
+      "Bash(gofmt:*)",
+      "Bash(make build)",
+      "Bash(make agent)",
+      "Bash(make ext)",
+      "Bash(make unit)",
+      "Bash(make lint)",
+      "Bash(make dry-run)",
+      "Bash(make spec-names)",
+      "Bash(make aggregate:*)",
+      "Bash(make clean)",
+      "Bash(python3 hack/aggregate-results.py:*)",
+      "Bash(python3 hack/spec-names.py:*)",
+      "Bash(./hack/sanitize-scan.sh:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(aws elbv2 describe-:*)",
+      "Bash(aws ec2 describe-:*)"
+    ],
+    "ask": [
+      "Bash(make test:*)",
+      "Bash(make image:*)",
+      "Bash(make image-push:*)",
+      "Bash(./bin/lb-e2e-tests-ext run-test:*)",
+      "Bash(./bin/lb-e2e-tests-ext run-suite:*)",
+      "Bash(podman:*)",
+      "Bash(docker:*)",
+      "Bash(git commit:*)",
+      "Bash(git push:*)"
+    ],
+    "deny": [
+      "Bash(aws elbv2 create-:*)",
+      "Bash(aws elbv2 delete-:*)",
+      "Bash(aws elbv2 modify-:*)",
+      "Bash(aws ec2 create-:*)",
+      "Bash(aws ec2 delete-:*)",
+      "Bash(aws ec2 authorize-:*)",
+      "Bash(aws ec2 revoke-:*)",
+      "Bash(git add results:*)"
+    ]
+  }
+}

@@ -205,9 +205,16 @@ Makefile additions that only matter once the legacy set exists.
   in 0.03s.
 
 ### Phase 5 — documentation
-- [ ] `docs/architecture.md`, `docs/test-cases.md`, `docs/timing-model.md` (one canonical
-      copy of the model, the metric formulas, the overlap rule and the verdict
-      semantics), `docs/provider-interface.md` with a "how to add a provider" checklist.
+- [x] `docs/timing-model.md` — one canonical copy of the model, the metric formulas, the
+      overlap rule and the three-state outcome. Pulled forward with Phase 7: five skill
+      and agent definitions tell their reader to consult it first, so the scaffold does
+      not function without it. It also records the known verdict gap
+      (`BuildVerdict55` prints `[OK]` for both the genuine-pass and the no-overlap case)
+      as a standing `BLOCKING` finding, rather than leaving it implicit in the code.
+- [ ] `docs/architecture.md`, `docs/test-cases.md`, and `docs/provider-interface.md`
+      with a "how to add a provider" checklist. The latter two depend on Phase 2 and
+      Phase 3 output; `AGENTS.md` notes they are pending so the references are not
+      silently dangling.
 - [ ] **Gate G3** — both reviewers check that no documented claim outruns the code or
       the data.
 
@@ -234,15 +241,31 @@ hack/sanitize-scan.sh results  # or one directory, before sharing a log bundle
       before anything leaves the machine; this is what the `lb-sanitize` skill wraps.
 
 ### Phase 7 — AI-SDLC scaffold
-- [ ] `AGENTS.md`: the question the repo answers, the repo map, the commands, the seam,
-      the invariants (timing model, primary signal, overlap rule, filename convention,
-      never cross-compare across cross-zone or tuning settings), the workflow, and the
-      safety rules (cleanup is mandatory; `results/` is never committed; sanitize before
-      sharing).
-- [ ] `.skills/`: `lb-plan`, `lb-scenario`, `lb-run-sweep`, `lb-analyze`, `lb-sanitize`.
-- [ ] `.claude/agents/`: two read-only reviewers (`kube-test-engineer`,
+
+**Moved ahead of Phase 2.** As originally ordered this phase came last, but Gate G1
+fires after Phase 2 and G2 after Phase 3 — both needing reviewer agents that Phase 7
+had not yet created. The gates were unrunnable in plan order. Building the scaffold
+first makes them real; doing it afterwards would have meant reviewing the seam
+retroactively, which is how a gate becomes a formality.
+
+- [x] `AGENTS.md`: the question the repo answers, the repo map, the commands, the seam,
+      the invariants (timing model, primary signal, overlap rule, restart method,
+      filename convention, never cross-compare across cross-zone or tuning settings,
+      spec names as an interface), the workflow, and the safety rules (cleanup is
+      mandatory; `results/` is never committed; sanitize before sharing).
+- [x] `.skills/`: `lb-plan`, `lb-scenario`, `lb-run-sweep`, `lb-analyze`, `lb-sanitize`,
+      reachable from `.claude/skills` via symlink.
+- [x] `.claude/agents/`: two read-only reviewers (`kube-test-engineer`,
       `cloud-provider-engineer`) and four workers (`scenario-author`, `provider-author`,
       `results-analyst`, `evidence-sanitizer`).
+- [x] `.claude/settings.json`: allow the offline checks and read-only cloud
+      introspection; **ask** for anything that spends money or leaves the machine
+      (`make test`, image push, `run-test`, commit, push); **deny** mutating cloud calls
+      and `git add results`.
+
+The reviewer definitions are written against the real code, not the plan's prose — the
+verdict gap below is cited at its actual location so the first G1/G2 run has somewhere
+concrete to start.
 
 ## Quality gates
 
