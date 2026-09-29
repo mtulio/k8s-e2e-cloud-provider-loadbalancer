@@ -1,0 +1,18 @@
+# Test run outputs — never committed (see AGENTS.md "Evidence handling").
+results/
+*.log
+
+# Build artifacts
+bin/
+vendor/
+
+# Python
+__pycache__/
+*.pyc
+
+# migration-only scratch (v28): spec-name baseline for the Phase 2 diff, the
+# one-shot split/assemble scripts, and the raw historical Describe body that
+# Phase 3 revives. All deleted when v28 lands.
+.spec-baseline-*.txt
+hack/.*.py
+test/e2e/.describe-raw.txt
